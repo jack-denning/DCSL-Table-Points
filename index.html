@@ -143,6 +143,8 @@ body:not(.edit) .desk.free{opacity:.75}
 .lb b{font:800 28px/1 'Baloo 2',sans-serif}
 .log{list-style:none;margin:0;padding:0;font-size:14px;font-weight:700;color:var(--mute)}
 .log li{padding:4px 0;border-bottom:1px solid var(--line);display:flex;gap:8px}.log li span{margin-left:auto;white-space:nowrap}
+.h3row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:20px 0 8px}.h3row h3{margin:0}.h3row .btn{min-height:34px;padding:4px 10px;font-size:13px}
+.log li{padding:0!important}.logb{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:6px 6px;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:8px;min-height:38px}.logb span{margin-left:auto;white-space:nowrap}.logb i{font-style:normal;font-weight:800;font-size:17px;color:#e5484d;opacity:.35}.logb:hover,.logb:focus-visible{background:var(--card)}.logb:hover i,.logb:focus-visible i{opacity:1}
 .log .up{color:light-dark(#0e8a52,#4fe0a0)}.log .dn{color:#e5484d}
 .pal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pbtn{display:grid;justify-items:center;gap:6px;padding:12px 6px 10px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:800 14px/1.1 Nunito,sans-serif;cursor:pointer}
@@ -481,6 +483,21 @@ function renderRoom(c){
   room.innerHTML=h;
   if(bumpId){const b=room.querySelector('.bumped .score');if(b)b.classList.add('bump');bumpId=null}
   if(pickHL)applyHL()}
+const dateOf=ms=>{const d=new Date(+ms||0);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function fixGoal(c){const g=c.goal;g.start=Math.min(g.start,c.life);if(g.done&&c.life-g.start<g.target)g.done=false}
+function removeLog(i){const c=C[cur],l=c&&c.log[i];if(!l||readOnly)return;pushUndo(c);
+  const ids=Array.isArray(l.ids)?l.ids:l.id?[l.id]:/^Every (group|table)$/.test(l.n)?c.teams.map(t=>t.id):c.teams.filter(t=>t.name===l.n).slice(0,1).map(t=>t.id);
+  const d=Math.round(+l.d||0),today=dateOf(l.t)===todayStr()&&c.day.d===todayStr();
+  for(const id of ids){const t=c.teams.find(x=>x.id===id);if(!t)continue;const p0=t.points;t.points=Math.max(0,p0-d);const ch=t.points-p0;
+    if(ch<0&&t.best===p0)t.best=t.points;t.best=Math.max(t.best,t.points);c.life=Math.max(0,c.life+ch);if(today)c.day.p[t.id]=Math.max(0,(c.day.p[t.id]||0)+ch)}
+  fixGoal(c);c.log.splice(i,1);save(c.id);renderRoom(c);renderBoard(c)}
+function openReset(){const c=C[cur];if(!c)return;const sum=c.teams.reduce((s,t)=>s+t.points,0);
+  openDlg(`<form class="dform" id="rsform"><h2>Reset all points</h2><p class="note">Sets every table back to 0 points (${sum} altogether), and clears today’s leaderboard and the recent points list. To keep a record of this unit’s results, use New unit instead.</p>
+  <label class="chk"><input type="checkbox" name="life" checked>Also take these points off the class rewards total (now ${c.life}) and the class target</label>
+  <div class="dfoot"><span class="sp"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn danger" style="background:#d62839;color:#fff;border-color:#d62839">Reset to 0</button></div></form>`)}
+function applyReset(f){const c=C[cur];pushUndo(c);const sum=c.teams.reduce((s,t)=>s+t.points,0);
+  for(const t of c.teams){t.points=0;t.best=0}c.day={d:todayStr(),p:{}};c.log=[];
+  if(f.elements.life.checked){c.life=Math.max(0,c.life-sum);fixGoal(c)}save(c.id);dlg.close();render()}
 function ensureDay(c){const t=todayStr();if(c.day.d!==t)c.day={d:t,p:{}}}
 const todayOf=(c,t)=>c.day.d===todayStr()?(c.day.p[t.id]||0):0;
 function renderBoard(c){
@@ -493,10 +510,10 @@ function renderBoard(c){
   ${teams.length?`${any?'':'<p class="none">No points yet today. The first table to score takes the lead!</p>'}<ol class="tb">${td.map(t=>{const p=tdPlace(t),first=any&&p===1;
     return `<li class="${first?'first':''}" style="--c:${t.color};--ci:${inkOn(t.color)}"><span class="rk2">${p}</span><span class="tn">${t.av?`<i>${esc(t.av)}</i>`:''}${esc(t.name)}</span><b>${todayOf(c,t)}</b></li>`}).join('')}</ol>
   <button class="linkbtn" data-act="resetday">Start today’s scores again</button>`:'<p class="none">No table groups yet. Switch to Edit room to make some.</p>'}</section>
-  ${teams.length?`<h3>This unit</h3><ol class="lbs2">${teams.map(t=>{const p=place(t),gold=p===1&&t.points>0;
+  ${teams.length?`<div class="h3row"><h3>This unit</h3><button class="btn sm danger" data-act="resetpts">Reset all points</button></div><ol class="lbs2">${teams.map(t=>{const p=place(t),gold=p===1&&t.points>0;
     return `<li style="--c:${gold?'#ffc933':t.color};--ci:${gold?'#141821':inkOn(t.color)}"><span class="rk">${p}</span><span class="nm">${t.av?esc(t.av)+' ':''}${esc(t.name)}</span><span class="barx" style="--c:${t.color}"><i style="width:${t.points/max*100}%"></i></span><b>${t.points}</b></li>`}).join('')}</ol>`:''}
   ${(()=>{const nx=nextReward(c);if(!nx)return '';const pa=prevRewardAt(c);return `<button class="nextr" data-act="rewards"><b>Next class reward</b><span class="lbs">${esc(nx.name)} (${nx.kind}) · ${nx.at-c.life} more points</span><span class="prog"><i style="width:${((c.life-pa)/(nx.at-pa)*100).toFixed(1)}%"></i></span></button>`})()}
-  <h3>Recent points</h3>${c.log.length?`<ul class="log">${c.log.slice(0,6).map(l=>`<li><b class="${l.d>0?'up':'dn'}">${l.d>0?'+':'−'}${Math.abs(+l.d||0)}</b> ${esc(l.n)}<span>${ago(+l.t||0)}</span></li>`).join('')}</ul>`:'<p class="hint">Points you give will show here.</p>'}`;
+  <h3>Recent points <span class="note" style="display:inline;font:700 13px Nunito,sans-serif">· tap one to remove it</span></h3>${c.log.length?`<ul class="log">${c.log.slice(0,8).map((l,i)=>{const dd=Math.abs(+l.d||0),s=l.d>0?'+':'−';return `<li><button class="logb" data-log="${i}" title="Remove this" aria-label="Remove ${s}${dd} for ${esc(l.n)}"><b class="${l.d>0?'up':'dn'}">${s}${dd}</b> ${esc(l.n)}<span>${ago(+l.t||0)}</span><i aria-hidden="true">×</i></button></li>`}).join('')}</ul>`:'<p class="hint">Points you give will show here.</p>'}`;
   renderThermo(c)}
 function renderThermo(c){const th=$('#thermo'),g=c&&c.goal,on=!!(c&&mode==='teach'&&g.on&&g.target>0);
   $('#stage').classList.toggle('hasgoal',on);th.hidden=!on;if(!on){th.innerHTML='';return}
@@ -563,7 +580,7 @@ function addPts(id,d){
   const c=C[cur],t=c&&c.teams.find(x=>x.id===id);if(!t||readOnly)return;if(d<0&&t.points<=0)return;
   ac();pushUndo(c);const old=t.points,ob=t.best,ol=c.life;t.points=Math.max(0,old+d);c.life=Math.max(0,c.life+(t.points-old));
   ensureDay(c);c.day.p[t.id]=Math.max(0,(c.day.p[t.id]||0)+(t.points-old));
-  c.log.unshift({t:Date.now(),n:t.name,d});c.log=c.log.slice(0,12);
+  c.log.unshift({t:Date.now(),n:t.name,d,id:t.id});c.log=c.log.slice(0,12);
   const hit=d>0?hitFor(c,t,old):0;goalCheck(c,hit?2600:600);save(c.id);bumpId=t.id;renderRoom(c);renderBoard(c);
   const el=anchorOf(t.id);if(!el)return;
   floatAt(el,d>0?'+'+d:'−'+(-d),d>0?t.color:'#e5484d');d>0?sfx.tick():sfx.minus();
@@ -572,7 +589,7 @@ function addPts(id,d){
 function awardAll(){const c=C[cur];if(!c||readOnly)return;const teams=c.teams.filter(t=>desksOf(c,t).length);if(!teams.length)return;ac();pushUndo(c);const hits=[];
   const ol=c.life,obs=teams.map(t=>[t,t.best]);ensureDay(c);for(const t of teams){const old=t.points;t.points++;c.life++;c.day.p[t.id]=(c.day.p[t.id]||0)+1;const hit=hitFor(c,t,old);if(hit)hits.push([t,hit])}goalCheck(c,hits.length?2600+hits.length*700:600);
   {const m=unlockMsgs(c,ol,c.life,obs);if(m.length)setTimeout(()=>toast(m),hits.length?2400+hits.length*700:500)}
-  c.log.unshift({t:Date.now(),n:'Every group',d:1});c.log=c.log.slice(0,12);save(c.id);renderRoom(c);renderBoard(c);sfx.tick();
+  c.log.unshift({t:Date.now(),n:'Every group',d:1,ids:teams.map(t=>t.id)});c.log=c.log.slice(0,12);save(c.id);renderRoom(c);renderBoard(c);sfx.tick();
   for(const t of teams){const el=anchorOf(t.id);if(el)floatAt(el,'+1',t.color)}
   hits.forEach(([t,m],i)=>setTimeout(()=>{const el=anchorOf(t.id);if(el)celebrate(m,el,t)},300+i*700))}
 
@@ -943,6 +960,7 @@ dlg.addEventListener('input',e=>{if(!e.target.hasAttribute('data-petname'))retur
 document.addEventListener('click',e=>{
   const c=C[cur];
   const tb=e.target.closest('[data-tab]');if(tb){cur=tb.dataset.tab;sels=new Set();rosterEdit=false;picking=null;undoStack=[];$('#undo').disabled=true;render();return}
+  const lgb=e.target.closest('[data-log]');if(lgb){removeLog(+lgb.dataset.log);return}
   const mn=e.target.closest('[data-minus]');if(mn){e.stopPropagation();if(mode==='teach')addPts(mn.dataset.minus,-1);return}
   if(e.target.closest('[data-close]')){dlg.close();return}
   if(rewardsClick(e))return;
@@ -955,6 +973,7 @@ document.addEventListener('click',e=>{
   if(a){const act=a.dataset.act;
     if(act==='pick'){pickStudent();return}
     if(act==='shuffle'){openShuffle();return}
+    if(act==='resetpts'){openReset();return}
     if(act==='goal'){openGoal();return}
     if(act==='resetday'){pushUndo(c);c.day={d:todayStr(),p:{}};save(c.id);renderBoard(c);return}
     if(act==='rewards'){a.closest('.toast')?.remove();openRewards()}
@@ -977,7 +996,7 @@ document.addEventListener('click',e=>{
 dlg.addEventListener('input',e=>{const f=e.target.form;if(!f||f.id!=='shform')return;$('#shsum').innerHTML=shuffleSummary(C[cur],readPer(f),f.elements.keep.checked)});
 dlg.addEventListener('close',()=>{dlg.classList.remove('wide');const c=C[cur];if(c){mascotSync(c);renderRoom(c);if(mode==='teach')renderBoard(c)}});
 dlg.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
-  if(f.id==='shform')applyShuffle(f);else if(f.id==='gform')saveGoal(f);else if(f.id==='qform')applyQuick(f);else if(f.id==='sform')saveSettings(f);else if(f.id==='uform')applyNewUnit(f);else if(f.id==='bform')applyBackup(f)});
+  if(f.id==='rsform')applyReset(f);else if(f.id==='shform')applyShuffle(f);else if(f.id==='gform')saveGoal(f);else if(f.id==='qform')applyQuick(f);else if(f.id==='sform')saveSettings(f);else if(f.id==='uform')applyNewUnit(f);else if(f.id==='bform')applyBackup(f)});
 document.addEventListener('keydown',e=>{
   if(dlg.open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
