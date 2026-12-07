@@ -325,7 +325,7 @@ function norm(c){c=c&&typeof c==='object'?c:{};
   const tsum=teams.reduce((s,t)=>s+t.points,0),mk=c.mascot&&typeof c.mascot==='object'?c.mascot:{};
   return {id:cleanId(c.id,'c'),name:str(c.name,'Class',40),unit:str(c.unit,'Unit 1',60),start:/^\d{4}-\d\d-\d\d$/.test(c.start)?c.start:todayStr(),
     ar:[1.333,1.6,1.778,1].includes(+c.ar)?+c.ar:1.6,flip:!!c.flip,ms:ms.length?[...new Set(ms)]:DEF_MS.slice(),created:+c.created||Date.now(),
-    desks,teams,day:(()=>{const dy=c.day&&typeof c.day==='object'?c.day:{},p={};if(/^\d{4}-\d\d-\d\d$/.test(dy.d)&&dy.p&&typeof dy.p==='object')for(const t of teams)if(Number.isFinite(+dy.p[t.id]))p[t.id]=Math.max(0,Math.round(+dy.p[t.id]));return {d:/^\d{4}-\d\d-\d\d$/.test(dy.d)?dy.d:'',p}})(),goal:(()=>{const g=c.goal&&typeof c.goal==='object'?c.goal:{};return {on:!!g.on,target:clamp(Math.round(+g.target||0),0,100000),label:str(g.label,'',50),start:Math.max(0,Math.round(+g.start||0)),done:!!g.done}})(),life:Math.max(Number.isFinite(+c.life)&&c.life!==null&&c.life!==''?Math.round(+c.life):0,c.life==null?tsum:0),unlockAll:!!c.unlockAll,bg:BGS.some(b=>b.id===c.bg)?c.bg:'',mascot:{k:PETS.some(p=>p.id===mk.k)?mk.k:'',n:str(mk.n,'',20)},roster:(Array.isArray(c.roster)?c.roster:[]).slice(0,80).map(n=>str(n,'',24)).filter(Boolean),history:(Array.isArray(c.history)?c.history:[]).slice(0,30),log:(Array.isArray(c.log)?c.log:[]).slice(0,12)}}
+    desks,teams,perDesk:(()=>{const q=c.perDesk&&typeof c.perDesk==='object'?c.perDesk:{},o={};for(const k of ['petal','rect','curve'])o[k]=clamp(Math.round(+q[k]||1),1,SHAPES[k].cap);return o})(),day:(()=>{const dy=c.day&&typeof c.day==='object'?c.day:{},p={};if(/^\d{4}-\d\d-\d\d$/.test(dy.d)&&dy.p&&typeof dy.p==='object')for(const t of teams)if(Number.isFinite(+dy.p[t.id]))p[t.id]=Math.max(0,Math.round(+dy.p[t.id]));return {d:/^\d{4}-\d\d-\d\d$/.test(dy.d)?dy.d:'',p}})(),goal:(()=>{const g=c.goal&&typeof c.goal==='object'?c.goal:{};return {on:!!g.on,target:clamp(Math.round(+g.target||0),0,100000),label:str(g.label,'',50),start:Math.max(0,Math.round(+g.start||0)),done:!!g.done}})(),life:Math.max(Number.isFinite(+c.life)&&c.life!==null&&c.life!==''?Math.round(+c.life):0,c.life==null?tsum:0),unlockAll:!!c.unlockAll,bg:BGS.some(b=>b.id===c.bg)?c.bg:'',mascot:{k:PETS.some(p=>p.id===mk.k)?mk.k:'',n:str(mk.n,'',20)},roster:(Array.isArray(c.roster)?c.roster:[]).slice(0,80).map(n=>str(n,'',24)).filter(Boolean),history:(Array.isArray(c.history)?c.history:[]).slice(0,30),log:(Array.isArray(c.log)?c.log:[]).slice(0,12)}}
 const msList=(ms,upTo)=>{const a=ms.slice();let m=a[a.length-1]||0;while(m<=upTo+50){m+=50;a.push(m)}return a};
 const nextM=(ms,p)=>msList(ms,p).find(m=>m>p);
 const prevM=(ms,p)=>{let v=0;for(const m of msList(ms,p))if(m<=p)v=m;return v};
@@ -463,7 +463,7 @@ function render(){
     $('#bar2').innerHTML=`<div class="unit"><b>${esc(c.unit)}</b><span>Week ${weekOf(c)}</span></div><button class="btn sun" data-act="pick">Pick a student</button><button class="btn" data-act="all">+1 every group</button><button class="btn" data-act="rewards">Rewards</button><button class="btn" data-act="goal">Class target</button><button class="btn" data-act="newunit">New unit</button>`;
     $('#foot').textContent='Tap a table group to give a point · the small − takes one away · keys 1–9 work too, Shift takes away · Ctrl+Z undoes';
   }else{
-    $('#bar2').innerHTML=`<div class="unit"><b>Build your room</b><span class="hint">1 Add desks and drag them into place · 2 Group them into tables · 3 Add who sits where</span></div><button class="btn" data-act="quick">Seat from a list</button><button class="btn" data-act="settings">Class settings</button><button class="btn danger" data-act="clearroom">Clear room</button>`;
+    $('#bar2').innerHTML=`<div class="unit"><b>Build your room</b><span class="hint">1 Add desks and drag them into place · 2 Group them into tables · 3 Add who sits where</span></div><button class="btn sun" data-act="shuffle">Random seating</button><button class="btn" data-act="quick">Seat from a list</button><button class="btn" data-act="settings">Class settings</button><button class="btn danger" data-act="clearroom">Clear room</button>`;
     $('#foot').textContent='Drag across empty floor to select several desks · Shift-click adds a desk · drag a score badge to move its whole group · drag the round handle to rotate and the squares to resize · R rotates 90° (Shift+R the other way) · arrow keys nudge · Delete removes · Ctrl+C / Ctrl+V copy and paste · Ctrl+A selects all';
   }
   renderRoom(c);if(mode==='teach')renderBoard(c);else{renderPanel(c);renderThermo(c)}}
@@ -525,7 +525,7 @@ function rosterHTML(c){const seated=seatedSet(c),todo=c.roster.filter(n=>!seated
   if(c.roster.length&&!rosterEdit)return `<h3>Class list</h3><p class="note" style="margin-bottom:8px">Drag names onto desks. Drag a name off a desk back here to take it out of its seat.</p>
     <div class="rzone" id="rzone">${todo.length?todo.map(n=>`<span class="rchip" data-name="${esc(n)}">${esc(n)}</span>`).join(''):'<span class="note">Everyone on the list has a seat.</span>'}</div>
     <p class="note" style="margin:6px 0 8px">${c.roster.length-todo.length} of ${c.roster.length} seated</p>
-    <div class="brow"><button class="btn sm" data-act="editroster">Edit list</button><button class="btn sm" data-act="unseat">Clear all seats</button></div>`;
+    <div class="brow"><button class="btn sm" data-act="shuffle">Random seating</button><button class="btn sm" data-act="editroster">Edit list</button><button class="btn sm" data-act="unseat">Clear all seats</button></div>`;
   return `<h3>Class list</h3><p class="note" style="margin-bottom:8px">Paste your class list here, one name per line or separated by commas. Then drag the names onto desks.</p>
     <textarea id="rosterTxt" spellcheck="false" placeholder="Ava&#10;Leo&#10;Minji&#10;…">${esc(c.roster.join('\n'))}</textarea>
     <div class="brow" style="margin-top:8px"><button class="btn sm primary" data-act="saveroster">Save list</button>${c.roster.length?'<button class="btn sm" data-act="cancelroster">Cancel</button>':''}</div>`}
@@ -699,6 +699,34 @@ function applyQuick(f){const c=C[cur];pushUndo(c);const lines=f.elements.list.va
   if(f.elements.trim.checked){const drop=new Set(teams.slice(lines.length).map(t=>t.id));c.teams=c.teams.filter(t=>!drop.has(t.id));for(const d of c.desks)if(drop.has(d.g)){d.g='';d.names=[]}}
   save(c.id);render();
   if(missing.length)$('#qmsg').textContent=`Saved, but ${missing.join(', ')} ${missing.length>1?'have':'has'} no desks yet, so those names weren’t placed. Use Pick desks for ${missing.length>1?'them':'it'}, then seat them again.`;else dlg.close()}
+function shufflePool(c,keep){const seen=new Set(),out=[];const add=n=>{n=n.trim();if(n&&!seen.has(keyN(n))){seen.add(keyN(n));out.push(n)}};
+  c.roster.forEach(add);c.desks.forEach(d=>{if(d.shape!=='teacher')d.names.forEach(add)});
+  if(keep){const sat=seatedSet(c);return out.filter(n=>!sat.has(keyN(n)))}return out}
+function seatCount(c,per,keep){let n=0;for(const d of c.desks){if(d.shape==='teacher'||!d.g)continue;const cap=per[d.shape]||1;n+=Math.max(0,cap-(keep?d.names.filter(x=>x.trim()).length:0))}return n}
+function shuffleSummary(c,per,keep){const grp=new Set(c.desks.filter(d=>d.g&&d.shape!=='teacher').map(d=>d.g)).size,st=shufflePool(c,keep).length,se=seatCount(c,per,keep);
+  return `${st} student${st===1?'':'s'} to seat · ${se} free seat${se===1?'':'s'} across ${grp} table group${grp===1?'':'s'}`+(st>se?` · <b style="color:#d62839">${st-se} won’t fit</b>`:'')}
+function openShuffle(){const c=C[cur];const grouped=c.desks.some(d=>d.g&&d.shape!=='teacher');
+  if(!grouped){openDlg(`<form class="dform" id="nform"><h2>Random seating</h2><p class="note">There are no table groups yet. Group some desks first (select desks, then “Make these a table group”), then come back here.</p><div class="dfoot"><span class="sp"></span><button type="button" class="btn primary" data-close>OK</button></div></form>`);return}
+  if(!shufflePool(c,false).length){openDlg(`<form class="dform" id="nform"><h2>Random seating</h2><p class="note">There’s no one to seat yet. Paste your class list into the Class list box first.</p><div class="dfoot"><span class="sp"></span><button type="button" class="btn primary" data-close>OK</button></div></form>`);return}
+  const q=c.perDesk;
+  openDlg(`<form class="dform" id="shform"><h2>Random seating</h2><p class="note">Shuffles everyone on the class list into the desks that belong to table groups, sharing them out evenly between the groups. Desks that aren’t in a group are left empty.</p>
+  <div class="lbl" style="font-weight:800;font-size:14px">Students per desk</div>
+  <div class="row2" style="grid-template-columns:repeat(3,minmax(0,1fr))">${['petal','rect','curve'].map(k=>`<label>${SHAPES[k].label}<input type="number" name="pd_${k}" min="1" max="${SHAPES[k].cap}" value="${q[k]}"></label>`).join('')}</div>
+  <label class="chk"><input type="checkbox" name="keep">Keep students who already have a seat where they are</label>
+  <p class="note" id="shsum" aria-live="polite">${shuffleSummary(c,q,false)}</p>
+  <div class="dfoot"><span class="sp"></span><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">Shuffle and seat</button></div></form>`)}
+function readPer(f){const o={};for(const k of ['petal','rect','curve'])o[k]=clamp(Math.round(+f.elements['pd_'+k].value||1),1,SHAPES[k].cap);return o}
+function applyShuffle(f){const c=C[cur],per=readPer(f),keep=f.elements.keep.checked;pushUndo(c);c.perDesk=per;
+  const pool=shuffle(shufflePool(c,keep)),have=new Set(c.roster.map(keyN));
+  for(const n of pool)if(!have.has(keyN(n))){c.roster.push(n);have.add(keyN(n))}
+  if(!keep)for(const d of c.desks)if(d.shape!=='teacher')d.names=[];
+  const groups={};for(const d of shuffle(c.desks.filter(d=>d.g&&d.shape!=='teacher'))){const free=Math.max(0,per[d.shape]-d.names.filter(x=>x.trim()).length);d.names=d.names.map(x=>x.trim()).filter(Boolean);
+    (groups[d.g]||(groups[d.g]={n:d.names.length,seats:[]})).seats.push(...Array(free).fill(d))}
+  let left=0;for(const n of pool){const open=Object.values(groups).filter(g=>g.seats.length);if(!open.length){left++;continue}
+    const min=Math.min(...open.map(g=>g.n)),g=pick(open.filter(x=>x.n===min)),i=Math.floor(Math.random()*g.seats.length),d=g.seats.splice(i,1)[0];d.names.push(n);g.n++}
+  save(c.id);render();
+  if(left){$('#shsum').innerHTML=`Seated ${pool.length-left}. <b style="color:#d62839">${left} student${left===1?'':'s'} didn’t fit</b> and ${left===1?'is':'are'} still on the class list. Allow more students per desk, or add desks to the groups, then shuffle again.`}
+  else dlg.close()}
 function openSettings(){const c=C[cur];
   openDlg(`<form class="dform" id="sform"><h2>Class settings</h2><div class="row2"><label>Class name<input name="name" value="${esc(c.name)}" maxlength="40"></label><label>Unit<input name="unit" value="${esc(c.unit)}" maxlength="60"></label></div>
   <div class="row2"><label>Unit started<input type="date" name="start" value="${c.start}"></label><label>Room shape<select name="ar">${[[1.333,'4 : 3'],[1.6,'16 : 10'],[1.778,'16 : 9 (wide)'],[1,'Square']].map(([v,l])=>`<option value="${v}"${v===c.ar?' selected':''}>${l}</option>`).join('')}</select></label></div>
@@ -926,6 +954,7 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('[data-act]');
   if(a){const act=a.dataset.act;
     if(act==='pick'){pickStudent();return}
+    if(act==='shuffle'){openShuffle();return}
     if(act==='goal'){openGoal();return}
     if(act==='resetday'){pushUndo(c);c.day={d:todayStr(),p:{}};save(c.id);renderBoard(c);return}
     if(act==='rewards'){a.closest('.toast')?.remove();openRewards()}
@@ -945,9 +974,10 @@ document.addEventListener('click',e=>{
     else if(act==='copy'){const t=dlg.querySelector('textarea').value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>{$('#bmsg').textContent='Copied.'},()=>{dlg.querySelector('textarea').select();$('#bmsg').textContent='Select all and copy it yourself.'})}
     return}
   if(mode==='teach'&&room.contains(e.target)){const g=e.target.closest('[data-team]');if(g)addPts(g.dataset.team,1)}});
+dlg.addEventListener('input',e=>{const f=e.target.form;if(!f||f.id!=='shform')return;$('#shsum').innerHTML=shuffleSummary(C[cur],readPer(f),f.elements.keep.checked)});
 dlg.addEventListener('close',()=>{dlg.classList.remove('wide');const c=C[cur];if(c){mascotSync(c);renderRoom(c);if(mode==='teach')renderBoard(c)}});
 dlg.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
-  if(f.id==='gform')saveGoal(f);else if(f.id==='qform')applyQuick(f);else if(f.id==='sform')saveSettings(f);else if(f.id==='uform')applyNewUnit(f);else if(f.id==='bform')applyBackup(f)});
+  if(f.id==='shform')applyShuffle(f);else if(f.id==='gform')saveGoal(f);else if(f.id==='qform')applyQuick(f);else if(f.id==='sform')saveSettings(f);else if(f.id==='uform')applyNewUnit(f);else if(f.id==='bform')applyBackup(f)});
 document.addEventListener('keydown',e=>{
   if(dlg.open||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
